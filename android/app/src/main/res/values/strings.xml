@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TVToDesk</string>
+    <string name="app_subtitle">局域网 Windows 远程桌面</string>
+</resources>

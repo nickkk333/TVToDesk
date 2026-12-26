@@ -1,0 +1,27 @@
+# Build / release output
+dist/
+host/**/bin/
+host/**/obj/
+*.user
+
+# Gradle / Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/*.iml
+android/captures/
+*.hprof
+
+# Generated keystore / local secrets
+*.keystore
+*.jks
+
+# Runtime logs / screenshots
+*.log
+frame*.jpg
+
+# OS noise
+Thumbs.db
+.DS_Store
