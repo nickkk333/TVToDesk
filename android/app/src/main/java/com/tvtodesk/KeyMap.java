@@ -28,9 +28,10 @@ public final class KeyMap {
             case android.view.KeyEvent.KEYCODE_NUMPAD_ENTER:
             case android.view.KeyEvent.KEYCODE_ENTER:
             case android.view.KeyEvent.KEYCODE_DPAD_CENTER: return 0x0D;
-            case android.view.KeyEvent.KEYCODE_DEL:
+            // Android's KEYCODE_DEL is the physical Backspace key; Delete is KEYCODE_FORWARD_DEL.
+            case android.view.KeyEvent.KEYCODE_DEL: return 0x08;
             case android.view.KeyEvent.KEYCODE_FORWARD_DEL: return 0x2E;
-            case android.view.KeyEvent.KEYCODE_BACK: return 0x08;
+            case android.view.KeyEvent.KEYCODE_BACK: return 0x1B;
             case android.view.KeyEvent.KEYCODE_ESCAPE: return 0x1B;
             case android.view.KeyEvent.KEYCODE_TAB: return 0x09;
             case android.view.KeyEvent.KEYCODE_SPACE: return 0x20;

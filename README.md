@@ -179,7 +179,7 @@ adb install -r dist\TVToDesk-1.0.0.apk
 - **连续按两次返回键 = 退出远程控制**：第一次短按按原有逻辑处理（控制栏可见时隐藏控制栏，控制中则发送 Esc），屏幕底部提示“再按一次返回键退出远程控制”；**2 秒内再短按一次**即断开当前远程会话并返回设备列表（提示“已退出远程控制”）。长按、按其他键或超过 2 秒后窗口失效，不会误退出。
 - **工具栏隐藏后**，方向键等不再用于电视界面导航，全部直通电脑。
 - **音量键** 始终由电视系统处理（不发送给电脑）。
-- **USB 鼠标（直接模式）**：TV 用本地指针浮层（`CursorView`）按输入/显示刷新率实时绘制箭头并隐藏系统指针，主机不再把指针画进视频；鼠标移出视频区域（黑边）时忽略移动；指针位置以视频矩形归一化为 0..1 发给电脑，点击事件会先把新位置发给电脑再发按键，因此点击总是落在指针所在位置。滚轮 = 垂直滚动，Shift/倾斜滚轮可水平滚动；支持左/右/中键和侧键 X1/X2。
+- **USB 鼠标（直接模式）**：TV 用本地指针浮层（`CursorView`）按输入/显示刷新率实时绘制箭头并隐藏系统指针，主机不再把指针画进视频；鼠标移出视频区域（黑边）时忽略移动；指针位置以视频矩形归一化为 0..1 发给电脑，点击事件会先把新位置发给电脑再发按键，因此点击总是落在指针所在位置。滚轮 = 垂直滚动，Shift/倾斜滚轮可水平滚动；支持左/右/中键和侧键 X1/X2。部分 Android TV 固件会把 USB 鼠标右键在系统输入层合成为 `KEYCODE_BACK`（而不是 `ACTION_BUTTON_PRESS`）：应用识别出来源为鼠标的返回键并按右键转发给电脑，不会触发“返回键 = Esc / 双击退出”；控制栏可见时按鼠标右键仅隐藏控制栏；遥控器和键盘的返回键行为保持不变。
 - **触摸屏**（如电视支持）：在视频区域内触摸拖动 = 鼠标左键拖动。
 - **鼠标捕获模式**（`鼠标: 捕获`，Android 8.0+）：系统锁住鼠标并交付相对位移事件；TV 端把历史样点与当前样点的位移相加（按钮伴随事件不重复累加），换算成归一化绝对坐标后驱动本地指针并发送绝对 `move`，因此不再受 Windows“提高指针精确度”曲线影响，也不会和电脑指针错位；适合需要大范围连续移动或游戏场景。长按返回键或按菜单键退出捕获并显示控制栏。
 - 工具栏显示时，方框高亮表示当前焦点，方向键 + OK 操作工具栏；也可以点击左上角“控制栏 ▾”小标签重新显示。
@@ -195,7 +195,7 @@ adb install -r dist\TVToDesk-1.0.0.apk
 | 菜单键 / 返回键长按 | 显示/隐藏控制栏（不发给电脑） |
 | A–Z、0–9、F1–F12 | 对应字母数字键、功能键 |
 | Ctrl / Alt / Shift / Win（USB 键盘） | 对应修饰键 |
-| Del / 退格 / Tab / 空格 / Home / End / PgUp / PgDn | 对应 Windows 键 |
+| Del / Backspace 退格 / Tab / 空格 / Home / End / PgUp / PgDn | 对应 Windows 键（USB 键盘 Backspace = Windows 退格键，Del = Delete） |
 | 媒体播放/暂停、上一曲/下一曲、停止 | 对应媒体键 |
 | 音量 +/−/静音 | 不发送，由电视系统调节音量 |
 
@@ -239,6 +239,14 @@ copy app\build\outputs\apk\release\app-release.apk ..\dist\TVToDesk-1.0.0.apk
 
 托盘图标由程序运行时绘制（`host\TVToDesk.Host\AppIcon.cs`，蓝色显示器 + 状态点：等待连接为琥珀色、正在被控制为绿色），exe 文件图标来自 `host\TVToDesk.Host\app.ico`。
 
+### GitHub Actions 自动构建
+
+`.github/workflows/release.yml` 在推送到 `main`、推送 `v*` 标签或手动触发（`workflow_dispatch`）时自动执行：
+
+1. `build-host`（Windows runner）：用 .NET 8 发布 win-x64 自包含单文件 exe，并调用 `scripts\build-all.ps1 -SkipAndroid` 生成安装包 zip；
+2. `build-android`（Ubuntu runner，JDK 17 + Android SDK platform/build-tools 34）：`gradlew assembleRelease` 生成发布版 APK；
+3. `release`：把 `TVToDesk-1.0.0.apk`、`TVToDesk-Host-1.0.0-win-x64.zip`、`TVToDesk.Host.exe` 附加到 GitHub Release（`main` 推送对应 `v1.0.0`，标签推送对应同名标签，重复运行会覆盖更新已有附件）。
+
 重新生成图标/TV banner：`powershell -ExecutionPolicy Bypass -File scripts\generate-assets.ps1`。
 
 ---
@@ -280,6 +288,8 @@ node tests\integration-test.mjs - - frame.jpg
 | 声音实际出声（电视扬声器） | ❔ 待用户确认（模拟器以 `-no-audio` 运行；真机已确认音频通道与 48 kHz 活跃音轨） |
 
 调试过程中已修复：
+
+- **真机 USB 鼠标右键 / 键盘 Backspace**：① Android 的物理键盘 Backspace 上报为 `KEYCODE_DEL`，旧 `KeyMap` 把它和 `KEYCODE_FORWARD_DEL` 一起映射成 Windows `VK_DELETE`（0x2E），导致退格变成向后删除；现 `KEYCODE_DEL → VK_BACK`（0x08）、`KEYCODE_FORWARD_DEL → VK_DELETE`（0x2E），`KEYCODE_BACK` 兜底映射为 `VK_ESCAPE`。② 部分 Android TV 固件在输入层把 USB 鼠标右键合成为带鼠标来源（`SOURCE_MOUSE`）的 `KEYCODE_BACK` 按键事件，`ACTION_BUTTON_PRESS` 根本不会到达应用，旧逻辑会把它当遥控器返回键发送 Esc，双击还会退出远程控制；现 `RemoteActivity.dispatchKeyEvent` 识别鼠标来源的 BACK 并按鼠标右键（`BUTTON_SECONDARY`）转发，与 `getButtonState()` 的按钮路径共用同一份 `sentButtonMask` 去重状态，遥控器/键盘的返回键行为不变。
 
 - 切换更高画质时复用旧尺寸 `inBitmap` 导致解码崩溃（`RemoteView.decode`）。
 - 电脑静音时声音按钮一直显示“连接中…”（`AudioClient` 握手后即回调 `onAudioStarted`）。

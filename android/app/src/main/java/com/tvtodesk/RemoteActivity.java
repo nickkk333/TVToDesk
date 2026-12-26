@@ -679,6 +679,13 @@ public final class RemoteActivity extends Activity implements RemoteView.FrameLi
             return super.dispatchKeyEvent(event);
         }
 
+        // Many Android TV firmwares synthesize KEYCODE_BACK for the USB mouse secondary
+        // button instead of delivering an ACTION_BUTTON_PRESS motion event, so the right
+        // click would otherwise be handled as the TV Back key (sending Esc / exiting).
+        if (keyCode == KeyEvent.KEYCODE_BACK && isMouseBack(event)) {
+            return handleMouseBackKey(event, action);
+        }
+
         if (keyCode == KeyEvent.KEYCODE_BACK) {
             if (action == KeyEvent.ACTION_DOWN) {
                 if (event.getRepeatCount() == 0) {
@@ -761,6 +768,36 @@ public final class RemoteActivity extends Activity implements RemoteView.FrameLi
             return true;
         }
         return super.dispatchKeyEvent(event);
+    }
+
+    /** True when a BACK key event comes from a mouse / pointing device (not the remote or a keyboard). */
+    private static boolean isMouseBack(KeyEvent event) {
+        if (event.isFromSource(InputDevice.SOURCE_MOUSE)) return true;
+        InputDevice device = event.getDevice();
+        return device != null && (device.getSources() & InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE;
+    }
+
+    /**
+     * Treats a mouse-synthesized BACK key as the USB mouse secondary (right) button:
+     * hides the toolbar when it is shown, otherwise forwards a right click to the PC.
+     * It never arms the Back double-press exit.
+     */
+    private boolean handleMouseBackKey(KeyEvent event, int action) {
+        if (action == KeyEvent.ACTION_DOWN) {
+            lastBackUpElapsed = 0;
+            if (event.getRepeatCount() != 0) return true;
+            if (toolbarVisible) {
+                hideToolbar();
+            } else {
+                applyButtonMask(sentButtonMask | MotionEvent.BUTTON_SECONDARY);
+            }
+            return true;
+        }
+        if (action == KeyEvent.ACTION_UP) {
+            applyButtonMask(sentButtonMask & ~MotionEvent.BUTTON_SECONDARY);
+            return true;
+        }
+        return true;
     }
 
     // ------------------------------------------------------------------ RemoteView callbacks
@@ -1018,6 +1055,11 @@ public final class RemoteActivity extends Activity implements RemoteView.FrameLi
 
     /** Compares the event's pressed buttons with what the PC currently believes and sends transitions. */
     private void syncButtons(int buttonState) {
+        applyButtonMask(buttonState);
+    }
+
+    /** Compares the desired button mask with what the PC currently believes and sends transitions. */
+    private void applyButtonMask(int buttonState) {
         int mask = buttonState & BTN_MASK;
         int changed = mask ^ sentButtonMask;
         if (changed == 0) return;
