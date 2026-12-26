@@ -192,6 +192,32 @@ internal sealed class ScreenCapture : IDisposable
         }
     }
 
+    /// <summary>
+    /// Returns the primary-screen cursor position normalized to 0..1 and whether the cursor
+    /// is currently shown. Used by sessions in local-cursor mode to stream the real Windows
+    /// cursor position to the TV (the cursor is not baked into the video frames there).
+    /// </summary>
+    public static bool TryGetCursorState(out double nx, out double ny, out bool visible)
+    {
+        nx = 0;
+        ny = 0;
+        visible = false;
+        try
+        {
+            var ci = new CursorInfo { CbSize = Marshal.SizeOf<CursorInfo>() };
+            if (!GetCursorInfo(ref ci)) return false;
+            int width = PrimaryWidth, height = PrimaryHeight;
+            nx = Math.Clamp(ci.PtScreenPos.X / (double)width, 0.0, 1.0);
+            ny = Math.Clamp(ci.PtScreenPos.Y / (double)height, 0.0, 1.0);
+            visible = (ci.Flags & CursorShowing) != 0 && ci.HCursor != IntPtr.Zero;
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public void Dispose()
     {
         lock (_gate)

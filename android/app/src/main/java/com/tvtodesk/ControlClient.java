@@ -45,6 +45,12 @@ public final class ControlClient {
 
         /** Delivered on the main thread when an established session drops unexpectedly. */
         void onClosed(String reason);
+
+        /**
+         * Delivered on the main thread when the host reports its real cursor position
+         * (normalized 0..1 on the primary screen) and whether the cursor is visible.
+         */
+        void onCursor(boolean visible, double nx, double ny);
     }
 
     /** One queued line; {@code droppable} marks high-frequency pointer moves. */
@@ -185,6 +191,13 @@ public final class ControlClient {
                     String type = o.optString("type");
                     if ("error".equals(type)) {
                         reason = o.optString("message", "电脑端返回错误");
+                    } else if ("cursor".equals(type)) {
+                        final double nx = o.optDouble("x", Double.NaN);
+                        final double ny = o.optDouble("y", Double.NaN);
+                        final boolean visible = o.optBoolean("visible", true);
+                        if (!Double.isNaN(nx) && !Double.isNaN(ny)) {
+                            main.post(() -> { if (!closed.get()) callback.onCursor(visible, nx, ny); });
+                        }
                     }
                 } catch (JSONException ignored) {
                     // Unknown lines are tolerated.

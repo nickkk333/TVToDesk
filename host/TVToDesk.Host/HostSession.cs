@@ -58,6 +58,18 @@ internal sealed class HostSession
     public async Task RunAsync(CancellationToken serverToken)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(serverToken, _sessionCts.Token);
+        if (!_drawCursor)
+        {
+            // Local-cursor sessions: the TV draws its own arrow and the cursor is not part of
+            // the video, so stream the real Windows cursor position over the control channel.
+            // That keeps the TV cursor in sync when a mouse connected to the PC moves.
+            var cursorThread = new Thread(() => CursorLoop(linked.Token))
+            {
+                IsBackground = true,
+                Name = "TVToDesk-Cursor",
+            };
+            cursorThread.Start();
+        }
         try
         {
             while (!linked.IsCancellationRequested)
@@ -84,6 +96,40 @@ internal sealed class HostSession
         finally
         {
             Dispose();
+        }
+    }
+
+    /// <summary>Sends the host cursor position to the TV whenever it moves or changes visibility.</summary>
+    private void CursorLoop(CancellationToken ct)
+    {
+        const double epsilon = 0.00005;
+        double lastX = -1, lastY = -1;
+        bool lastVisible = false;
+        bool sent = false;
+        while (!ct.IsCancellationRequested)
+        {
+            if (ScreenCapture.TryGetCursorState(out double nx, out double ny, out bool visible))
+            {
+                if (!sent || visible != lastVisible ||
+                    Math.Abs(nx - lastX) > epsilon || Math.Abs(ny - lastY) > epsilon)
+                {
+                    lastX = nx;
+                    lastY = ny;
+                    lastVisible = visible;
+                    sent = true;
+                    string json = FormattableString.Invariant(
+                        $"{{\"type\":\"cursor\",\"x\":{Math.Round(nx, 5):0.#####},\"y\":{Math.Round(ny, 5):0.#####},\"visible\":{(visible ? "true" : "false")}}}");
+                    SendControl(json);
+                }
+            }
+            try
+            {
+                if (ct.WaitHandle.WaitOne(15)) break;
+            }
+            catch (ObjectDisposedException)
+            {
+                break;
+            }
         }
     }
 

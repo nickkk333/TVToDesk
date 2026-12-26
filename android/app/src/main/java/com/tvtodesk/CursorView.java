@@ -6,8 +6,10 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
+import android.os.Build;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
+import android.view.PointerIcon;
 import android.view.View;
 
 /**
@@ -41,6 +43,7 @@ public final class CursorView extends View {
     private float scale;
     private float pad;
     private boolean hasHotspot;
+    private boolean cursorVisible = true;
     private float hotspotX, hotspotY;
 
     public CursorView(Context context, AttributeSet attrs) {
@@ -48,6 +51,11 @@ public final class CursorView extends View {
         setFocusable(false);
         setClickable(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        if (Build.VERSION.SDK_INT >= 24) {
+            // This overlay sits above RemoteView; hide the system pointer here too so the
+            // arrow drawn below is the only cursor shown.
+            setPointerIcon(PointerIcon.getSystemIcon(context, PointerIcon.TYPE_NULL));
+        }
         fillPaint.setStyle(Paint.Style.FILL);
         fillPaint.setColor(Color.WHITE);
         strokePaint.setStyle(Paint.Style.STROKE);
@@ -87,6 +95,13 @@ public final class CursorView extends View {
         invalidate(tmpRect);
     }
 
+    /** Shows or hides the arrow without changing the overlay visibility (host cursor hidden). */
+    public void setCursorVisible(boolean visible) {
+        if (cursorVisible == visible) return;
+        cursorVisible = visible;
+        invalidate();
+    }
+
     private void arrowBounds(float x, float y, Rect out) {
         out.set((int) Math.floor(x - pad), (int) Math.floor(y - pad),
                 (int) Math.ceil(x + ARROW_W * scale + pad), (int) Math.ceil(y + ARROW_H * scale + pad));
@@ -95,7 +110,7 @@ public final class CursorView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        if (!hasHotspot || arrowPath.isEmpty()) return;
+        if (!cursorVisible || !hasHotspot || arrowPath.isEmpty()) return;
         int save = canvas.save();
         canvas.translate(hotspotX, hotspotY);
         canvas.drawPath(arrowPath, fillPaint);

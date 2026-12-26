@@ -93,6 +93,11 @@ public final class RemoteActivity extends Activity implements RemoteView.FrameLi
     // PC pointer can never drift away from what the user sees.
     private boolean havePointer;
     private double pointerNx = 0.5, pointerNy = 0.5;
+    // Time of the last pointer position change driven by this TV's own input. Host cursor
+    // reports echoing our own absolute move are ignored for a short window so the local
+    // arrow never jumps back to a slightly older position while the TV mouse is moving.
+    private long lastLocalPointerElapsed;
+    private static final long HOST_CURSOR_ECHO_SUPPRESS_MS = 400;
 
     // Input accumulators
     private int sentButtonMask;
@@ -239,6 +244,12 @@ public final class RemoteActivity extends Activity implements RemoteView.FrameLi
                 if (control != holder[0]) return;
                 handleControlClosed(reason);
             }
+
+            @Override
+            public void onCursor(boolean visible, double nx, double ny) {
+                if (control != holder[0]) return;
+                handleHostCursor(visible, nx, ny);
+            }
         });
         holder[0] = c;
         control = c;
@@ -267,6 +278,8 @@ public final class RemoteActivity extends Activity implements RemoteView.FrameLi
         havePointer = false;
         pointerNx = 0.5;
         pointerNy = 0.5;
+        lastLocalPointerElapsed = 0;
+        if (cursorView != null) cursorView.setCursorVisible(true);
         lastBackUpElapsed = 0;
         hideBackHint();
         syncLocalCursorVisibility();
@@ -306,6 +319,8 @@ public final class RemoteActivity extends Activity implements RemoteView.FrameLi
         havePointer = false;
         pointerNx = 0.5;
         pointerNy = 0.5;
+        lastLocalPointerElapsed = 0;
+        if (cursorView != null) cursorView.setCursorVisible(true);
         lastBackUpElapsed = 0;
         hideBackHint();
         syncLocalCursorVisibility();
@@ -973,6 +988,7 @@ public final class RemoteActivity extends Activity implements RemoteView.FrameLi
                         pointerNx = nx;
                         pointerNy = ny;
                         havePointer = true;
+                        lastLocalPointerElapsed = SystemClock.elapsedRealtime();
                         if (control != null) control.sendMouseMove(pointerNx, pointerNy);
                         updateLocalCursorPosition();
                         syncLocalCursorVisibility();
@@ -1009,6 +1025,7 @@ public final class RemoteActivity extends Activity implements RemoteView.FrameLi
         pointerNx = nx;
         pointerNy = ny;
         havePointer = true;
+        lastLocalPointerElapsed = SystemClock.elapsedRealtime();
         if (moved && control != null) control.sendMouseMove(pointerNx, pointerNy);
         updateLocalCursorPosition();
         syncLocalCursorVisibility();
@@ -1051,6 +1068,27 @@ public final class RemoteActivity extends Activity implements RemoteView.FrameLi
 
     private void sendButton(String name, boolean down) {
         if (control != null) control.sendMouseButton(name, down);
+    }
+
+    // ------------------------------------------------------------------ host cursor sync
+
+    /**
+     * Mirrors the PC's real cursor on the TV. In local-cursor mode the host does not bake the
+     * cursor into the video, so it streams its cursor position over the control channel;
+     * this makes a USB mouse connected to the PC show up on the TV in sync.
+     */
+    private void handleHostCursor(boolean visible, double nx, double ny) {
+        if (welcome == null || shutdownDone) return;
+        if (cursorView != null) cursorView.setCursorVisible(visible);
+        if (SystemClock.elapsedRealtime() - lastLocalPointerElapsed < HOST_CURSOR_ECHO_SUPPRESS_MS) {
+            // Echo of a move this TV just sent: pointerNx/Ny is already newer.
+            return;
+        }
+        pointerNx = clamp01(nx);
+        pointerNy = clamp01(ny);
+        havePointer = true;
+        updateLocalCursorPosition();
+        syncLocalCursorVisibility();
     }
 
     /** Compares the event's pressed buttons with what the PC currently believes and sends transitions. */

@@ -299,6 +299,7 @@ node tests\integration-test.mjs - - frame.jpg
 - **鼠标移动不连贯 / 点击位置跳动**：① 旧实现由主机把鼠标指针画进 15–24 fps 的 JPEG 视频，TV 又隐藏系统指针，指针反馈被视频帧率与解码延迟支配。现主机在 `hello.localCursor=true` 时不再把指针画进视频，TV 用全屏 `CursorView` 每次输入都只重绘旧/新箭头矩形，按输入与显示刷新率流畅移动；指针位置以归一化坐标驱动本地箭头并发送绝对 `move`，两边始终对齐。② 鼠标捕获模式下旧代码对所有 `MotionEvent`（包括系统为同一样本合成的 `BUTTON_PRESS/BUTTON_RELEASE`）都累加 `getX()/getY()`，点击时位移被双倍累加造成跳动，且丢弃了批量历史样点。现只对携带新位移的主事件（`MOVE`/`DOWN`/`UP`）累加“历史样点 + 当前样点”，相对位移换算成归一化绝对坐标后发送绝对 `move`，不再受 Windows 指针加速曲线影响。③ 直接模式点击前先更新指针位置再发送按钮状态，避免点击落在旧位置；按钮事件按 `getButtonState()` 逐位比较，不会重复按下/抬起。
 - **遥控器按两次返回退出远程**：新增 2 秒双击窗口与底部提示 `back_hint`：第一次短按仍按原逻辑隐藏控制栏或发送 Esc，并提示“再按一次返回键退出远程控制”；2 秒内第二次短按立即断开并返回设备列表（提示“已退出远程控制”）。长按触发后清零窗口，避免长按松开或之后单按被误判为双击。
 - 托盘状态窗口在高 DPI（200%）下因 `AutoScaleMode` 与字号叠加导致布局错位，改为 96-DPI 设计坐标 + 按系统 DPI 手动缩放后显示正常；二次启动不再弹出阻塞的提示框，而是静默通知已运行实例显示状态窗口并退出。
+- **接在电脑上的 USB 鼠标移动时 TV 指针不同步**：`localCursor:true` 模式下主机不再把光标画进视频，而 TV 只在自己的输入事件里更新本地指针，因此电脑本机鼠标移动时电视画面上的指针静止不动。现主机在本地指针模式下启动 `TVToDesk-Cursor` 线程（约 66 Hz 轮询 `GetCursorInfo`），仅当主屏归一化坐标或光标可见性变化时经控制通道下发 `{"type":"cursor","x":..,"y":..,"visible":..}`（`ScreenCapture.TryGetCursorState`）；TV 端 `ControlClient` 读取该消息并在主线程回调 `Callback.onCursor`，`RemoteActivity.handleHostCursor` 更新 `pointerNx/Ny` 与 `CursorView` 位置/可见性（`CursorView` 同时把系统指针图标设为 `TYPE_NULL` 避免出现双指针）。TV 自己刚发送的绝对移动在 400 ms 内忽略主机回显，避免指针被旧位置拉回；控制栏显示期间只同步状态不显示指针，进入控制后立即定位到电脑真实光标处。
 
 已知限制：
 
