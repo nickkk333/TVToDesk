@@ -38,8 +38,15 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $exe = Join-Path $PWD 'dist\TVToDesk.exe'
           $target = 'C:\TVToDesk\TVToDesk.exe'
-          $p = Start-Process -FilePath $exe -ArgumentList '-PerUser','--no-autostart','--no-desktop-shortcut','--no-firewall','--no-launch','--silent' -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "install failed: exit $($p.ExitCode)" }
+          $out = Join-Path $env:RUNNER_TEMP 'tvtodesk-install.log'
+          $p = Start-Process -FilePath $exe -ArgumentList '-PerUser','--no-autostart','--no-desktop-shortcut','--no-firewall','--no-launch','--console' -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError ($out + '.err')
+          Get-Content $out -ErrorAction SilentlyContinue | Write-Host
+          Get-Content ($out + '.err') -ErrorAction SilentlyContinue | Write-Host
+          if ($p.ExitCode -ne 0) {
+            $log = Join-Path $env:APPDATA 'TVToDesk\host.log'
+            if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 30 | Write-Host }
+            throw "install failed: exit $($p.ExitCode)"
+          }
           if (-not (Test-Path -LiteralPath $target)) { throw "installed exe missing: $target" }
           $entry = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\TVToDeskHost' -ErrorAction Stop
           if ($entry.InstallLocation -ne 'C:\TVToDesk') { throw "bad InstallLocation: $($entry.InstallLocation)" }
