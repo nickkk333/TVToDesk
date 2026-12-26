@@ -28,17 +28,33 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
-      - name: Publish host exe, zip and install package
+      - name: Publish TVToDesk.exe (single-file installer + tray host)
         shell: pwsh
         run: powershell -ExecutionPolicy Bypass -File scripts\build-all.ps1 -SkipAndroid -Version $env:VERSION
 
-      - name: Upload host artifacts
+      - name: Smoke test single-file installer (per-user)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Join-Path $PWD 'dist\TVToDesk.exe'
+          $target = 'C:\TVToDesk\TVToDesk.exe'
+          $p = Start-Process -FilePath $exe -ArgumentList '-PerUser','--no-autostart','--no-desktop-shortcut','--no-firewall','--no-launch','--silent' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "install failed: exit $($p.ExitCode)" }
+          if (-not (Test-Path -LiteralPath $target)) { throw "installed exe missing: $target" }
+          $entry = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\TVToDeskHost' -ErrorAction Stop
+          if ($entry.InstallLocation -ne 'C:\TVToDesk') { throw "bad InstallLocation: $($entry.InstallLocation)" }
+          if ($entry.UninstallString -notmatch 'TVToDesk\.exe" --uninstall') { throw "bad UninstallString: $($entry.UninstallString)" }
+          $u = Start-Process -FilePath $target -ArgumentList '--uninstall','--yes','--silent' -Wait -PassThru
+          if ($u.ExitCode -ne 0) { throw "uninstall failed: exit $($u.ExitCode)" }
+          Start-Sleep -Seconds 5
+          if (Test-Path -LiteralPath 'C:\TVToDesk') { throw "install dir still present after uninstall" }
+          if (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\TVToDeskHost') { throw "uninstall registry entry still present" }
+
+      - name: Upload host artifact
         uses: actions/upload-artifact@v4
         with:
           name: host
-          path: |
-            dist/TVToDesk-Host-1.0.0-win-x64.zip
-            dist/host/TVToDesk.Host.exe
+          path: dist/TVToDesk.exe
 
   build-android:
     name: Build Android TV APK
@@ -102,8 +118,7 @@ jobs:
           fi
           FILES=(
             "dist/TVToDesk-${VERSION}.apk"
-            "dist/TVToDesk-Host-${VERSION}-win-x64.zip"
-            "dist/host/TVToDesk.Host.exe"
+            "dist/TVToDesk.exe"
           )
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" "${FILES[@]}" --clobber

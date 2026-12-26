@@ -66,6 +66,10 @@ internal static class Program
         Application.ThreadException += (_, e) => Log.Error("界面线程异常: " + e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Error("未处理异常: " + e.ExceptionObject);
 
+        // Single-file installer/uninstaller commands run before loading the host config.
+        if (Installer.TryHandle(args, consoleMode && hasConsoleOutput, out int installerExitCode))
+            return installerExitCode;
+
         HostConfig config;
         try
         {

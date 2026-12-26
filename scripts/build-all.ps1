@@ -32,30 +32,28 @@ New-Item -ItemType Directory -Force -Path $dist | Out-Null
 
 if (-not $SkipHost) {
     Write-Host '=== Publishing TVToDesk Host (win-x64, self-contained single file) ===' -ForegroundColor Cyan
-    $hostOut = Join-Path $dist 'host'
-    if (Test-Path $hostOut) { Remove-Item $hostOut -Recurse -Force }
-    & $DotnetExe publish $hostProj -c Release -r win-x64 --self-contained true `
-        -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true `
-        -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none `
-        -o $hostOut --nologo -v minimal
-    if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
-    $exe = Join-Path $hostOut 'TVToDesk.Host.exe'
-    $zip = Join-Path $dist "TVToDesk-Host-$Version-win-x64.zip"
-    if (Test-Path $zip) { Remove-Item $zip -Force }
-    $stage = Join-Path $env:TEMP ("tvtodesk-pack-" + [guid]::NewGuid().ToString('N'))
-    New-Item -ItemType Directory -Force -Path $stage | Out-Null
+    $hostOut = Join-Path $env:TEMP ("tvtodesk-publish-" + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Force -Path $hostOut | Out-Null
     try {
-        Copy-Item -LiteralPath $exe -Destination $stage
-        foreach ($name in @('install.ps1', 'install.bat', 'uninstall.ps1', 'uninstall.bat', '安装说明.txt')) {
-            $src = Join-Path $PSScriptRoot $name
-            if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination $stage }
-        }
-        Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
+        & $DotnetExe publish $hostProj -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none `
+            -o $hostOut --nologo -v minimal
+        if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
+        $builtExe = Join-Path $hostOut 'TVToDesk.exe'
+        if (-not (Test-Path -LiteralPath $builtExe)) { throw "TVToDesk.exe not found: $builtExe" }
+        $exe = Join-Path $dist 'TVToDesk.exe'
+        Copy-Item -LiteralPath $builtExe -Destination $exe -Force
     } finally {
-        Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $hostOut -Recurse -Force -ErrorAction SilentlyContinue
     }
-    Write-Host ("Host: {0} ({1:N1} MB)" -f $exe, ((Get-Item $exe).Length / 1MB)) -ForegroundColor Green
-    Write-Host ("Zip : {0} ({1:N1} MB, 解压后运行 install.bat 可安装到 C:\Program Files\TVToDesk)" -f $zip, ((Get-Item $zip).Length / 1MB)) -ForegroundColor Green
+    # Remove legacy multi-file / zip outputs if present.
+    $legacyDir = Join-Path $dist 'host'
+    if (Test-Path -LiteralPath $legacyDir) { Remove-Item -LiteralPath $legacyDir -Recurse -Force }
+    $legacyExe = Join-Path $dist 'TVToDesk.Host.exe'
+    if (Test-Path -LiteralPath $legacyExe) { Remove-Item -LiteralPath $legacyExe -Force }
+    Get-ChildItem -LiteralPath $dist -Filter 'TVToDesk-Host-*-win-x64.zip' -ErrorAction SilentlyContinue | Remove-Item -Force
+    Write-Host ("Host: {0} ({1:N1} MB, 单文件安装/托盘一体 exe)" -f $exe, ((Get-Item $exe).Length / 1MB)) -ForegroundColor Green
 }
 
 if (-not $SkipAndroid) {

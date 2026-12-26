@@ -203,10 +203,20 @@ internal sealed class HostConfig
     public const string HelpText = """
         TVToDesk Host - Windows 电脑端（托盘常驻的局域网远程桌面主机）
 
-        用法: TVToDesk.Host.exe [选项]
-          默认启动后驻留在系统托盘区（任务栏右下角），右键托盘图标可查看配对码、
-          打开状态窗口、重新生成配对码、开机自启、查看日志或退出。
+        用法: TVToDesk.exe [选项]
+          双击 TVToDesk.exe 时，如果程序不在安装目录，会自动请求管理员权限并安装到
+          C:\Program Files\TVToDesk，创建开始菜单/桌面快捷方式、开机自启、卸载项与
+          仅限本地子网的防火墙规则，然后启动托盘常驻程序。
 
+        安装 / 卸载:
+          --install            安装到 C:\Program Files\TVToDesk（需要 UAC 管理员权限）
+          -PerUser             安装到 C:\TVToDesk（当前用户，无需管理员权限）
+          --uninstall          卸载（--yes 跳过确认，--remove-data 同时删除配置与日志）
+          --install-dir <目录> 指定安装目录（默认 Program Files\TVToDesk 或 C:\TVToDesk）
+          --no-desktop-shortcut / --no-autostart / --no-firewall / --no-launch
+          --silent             安装/卸载时不显示结果对话框
+
+        运行选项（安装后或直接从 dist 目录运行）:
           --show               启动时同时显示状态窗口（首次运行默认会显示）
           --tray               仅驻留系统托盘，不弹出窗口（默认行为）
           --console            在当前终端附加控制台输出日志（便于调试）
@@ -225,7 +235,7 @@ internal sealed class HostConfig
 
         默认端口: UDP 47820 发现 / TCP 47821 控制 / TCP 47822 视频 / TCP 47823 音频
         配置文件: %AppData%\TVToDesk\host.json    运行日志: %AppData%\TVToDesk\host.log
-        安装脚本: scripts\install.ps1 会把程序安装到 C:\Program Files\TVToDesk 并创建快捷方式。
+        卸载: Windows 设置 → 应用 → 已安装的应用 → TVToDesk Host，或运行 TVToDesk.exe --uninstall
         """;
 
     public static void PrintHelp() => Console.WriteLine(HelpText);

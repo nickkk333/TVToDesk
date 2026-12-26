@@ -23,7 +23,7 @@
 | 文本输入 | 工具栏“发送文本”可输入任意文字（含中文）直接键入电脑当前焦点窗口 |
 | 控制栏 | 全屏视频上方悬浮控制栏：开始控制、画质、声音、发送文本、鼠标模式、隐藏、断开 |
 | 托盘常驻 | 主机端安装后自动驻留 Windows 系统托盘：双击查看状态窗口与配对码；右键复制/重置配对码、开关开机自启、打开配置/日志、退出；托盘图标随连接状态变色并弹出气泡提示 |
-| 安装/卸载 | `install.bat` 安装到 `C:\Program Files\TVToDesk`（UAC），无管理员权限可用 `-PerUser` 安装到 `C:\TVToDesk`；创建快捷方式、开机自启、防火墙规则与卸载项；`uninstall.bat` 一键卸载 |
+| 安装/卸载 | 只需 `TVToDesk.exe` 单文件：双击（或 `--install`）经 UAC 安装到 `C:\Program Files\TVToDesk`，`-PerUser` 安装到 `C:\TVToDesk`（无需管理员）；创建开始菜单/桌面快捷方式、HKCU 开机自启、卸载项与仅限本地子网的防火墙规则，然后启动托盘常驻程序；`TVToDesk.exe --uninstall` 卸载 |
 
 ---
 
@@ -34,20 +34,16 @@ TVToDesk/
 ├─ host/TVToDesk.Host/          Windows 主机端（.NET 8 WinForms 托盘程序）
 ├─ android/                     Android TV 端（Gradle 8.7 + AGP 8.5.2，纯 Java）
 ├─ scripts/
-│  ├─ install.ps1 / install.bat        安装到 C:\Program Files\TVToDesk 或 -PerUser 安装到 C:\TVToDesk
-│  ├─ uninstall.ps1 / uninstall.bat    卸载（可选 -RemoveData 同时删除配置与日志）
-│  ├─ 安装说明.txt                     安装包内使用说明
 │  ├─ Add-FirewallRules.ps1     添加 Windows 防火墙入站规则（管理员）
 │  ├─ Remove-FirewallRules.ps1  删除上述规则（管理员）
-│  ├─ build-all.ps1             一键构建主机端 exe、APK 与安装包到 dist/
+│  ├─ build-all.ps1             一键构建 TVToDesk.exe 与 APK 到 dist/
 │  └─ generate-assets.ps1       重新生成 TV banner 与图标 PNG
 ├─ tests/
 │  ├─ integration-test.mjs      协议级端到端集成测试（Node.js）
 │  └─ probe-video.mjs           视频帧到达探针
 ├─ dist/
-│  ├─ TVToDesk-1.0.0.apk                     Android TV 安装包
-│  ├─ TVToDesk-Host-1.0.0-win-x64.zip         主机端安装包（exe + 安装/卸载脚本 + 安装说明）
-│  └─ host/TVToDesk.Host.exe                 主机端单文件 exe（win-x64，自包含）
+│  ├─ TVToDesk-1.0.0.apk        Android TV 安装包
+│  └─ TVToDesk.exe              主机端单文件 exe（win-x64，自包含，内置安装/卸载）
 ├─ protocol.md                  通信协议说明
 └─ README.md
 ```
@@ -60,31 +56,29 @@ TVToDesk/
 
 **方式 A：安装为托盘常驻程序（推荐）**
 
-解压 `dist\TVToDesk-Host-1.0.0-win-x64.zip`，双击 `install.bat` 并同意 UAC 授权，安装脚本会：
+双击 `TVToDesk.exe`（或在终端执行 `TVToDesk.exe --install`），在 UAC 提示中点击“是”，exe 自身会完成安装：
 
-- 复制程序到 `C:\Program Files\TVToDesk\TVToDesk.Host.exe`；
+- 复制自身到 `C:\Program Files\TVToDesk\TVToDesk.exe`；
 - 创建开始菜单快捷方式（`TVToDesk Host`、`卸载 TVToDesk Host`）和桌面快捷方式；
-- 设置当前用户登录 Windows 后自动启动（`HKCU\...\Run` → `"...\TVToDesk.Host.exe" --tray`）；
+- 设置当前用户登录 Windows 后自动启动（`HKCU\...\Run` → `"...\TVToDesk.exe" --tray`）；
 - 添加防火墙入站规则（UDP 47820 发现、TCP 47821–47823 控制/视频/音频，仅允许**本地子网**访问）；
-- 注册“应用和功能”卸载项，并启动托盘程序。
+- 注册“应用和功能”卸载项（`UninstallString` = `"...\TVToDesk.exe" --uninstall`），并启动托盘常驻程序。
 
-没有管理员权限（或 UAC 不便确认）时，可以改用当前用户安装，安装到 C 盘的 `C:\TVToDesk`，无需管理员权限：
-
-```powershell
-# 解压目录中执行，或在本仓库执行 scripts\install.ps1
-install.bat -PerUser
-```
-
-当前用户安装会创建当前用户的开始菜单/桌面快捷方式、开机自启与卸载项；防火墙规则需要管理员权限，若电视搜索不到/连不上电脑，请在 Windows 防火墙提示中允许，或以管理员身份运行 `scripts\Add-FirewallRules.ps1`。也可在仓库中直接运行：
+没有管理员权限（或 UAC 不便确认）时，可以改用当前用户安装，安装到 `C:\TVToDesk`，无需管理员权限：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\install.ps1            # Program Files（会请求 UAC）
-powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -PerUser   # C:\TVToDesk（无需管理员）
+dist\TVToDesk.exe -PerUser
 ```
+
+当前用户安装会创建当前用户的开始菜单/桌面快捷方式、开机自启与卸载项，然后启动托盘常驻程序；防火墙规则需要管理员权限，若电视搜索不到/连不上电脑，请在 Windows 防火墙提示中允许，或以管理员身份运行 `scripts\Add-FirewallRules.ps1`。
+
+卸载可运行 `TVToDesk.exe --uninstall`（会弹出确认框；`--yes` 跳过确认，`--remove-data` 同时删除 `%AppData%\TVToDesk` 下的配置与日志），也可以从开始菜单“卸载 TVToDesk Host”或 Windows 设置 → 应用 → 已安装的应用中卸载。
 
 **方式 B：直接运行（不安装）**
 
-运行 `dist\host\TVToDesk.Host.exe`（或解压安装包后直接运行 `TVToDesk.Host.exe`）。程序默认驻留系统托盘，不显示控制台窗口；第一次运行（尚无 `host.json`）会自动弹出状态窗口显示配对码。再次运行程序或快捷方式会让已运行的实例显示状态窗口，不会启动第二份服务。
+在 `dist` 目录下带参数运行 `TVToDesk.exe`（如 `dist\TVToDesk.exe --console --pin 2468` 用于调试），或已安装目录内运行 `C:\Program Files\TVToDesk\TVToDesk.exe`（无参数时就是托盘程序）。程序默认驻留系统托盘，不显示控制台窗口；第一次运行（尚无 `host.json`）会自动弹出状态窗口显示配对码。再次运行程序或快捷方式会让已运行的实例显示状态窗口，不会启动第二份服务。
+
+> 注意：从下载目录无参数双击 `TVToDesk.exe` 会被视为安装；如果只想临时运行而不安装，请从终端带上运行参数（例如 `--tray` 或 `--console`）启动。
 
 调试时可在终端加 `--console` 附加输出日志：
 
@@ -109,10 +103,16 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -PerUser   # C:\TVT
 - 运行日志写入 `%AppData%\TVToDesk\host.log`（超过 2 MB 自动轮换为 `host.log.1`），可从托盘菜单“查看运行日志”直接打开。
 - 首次运行自动生成 4 位随机配对码并保存到 `%AppData%\TVToDesk\host.json`；重置配对码后已配对的电视需要重新输入。
 
-命令行选项（`TVToDesk.Host.exe --help`）：
+命令行选项（`TVToDesk.exe --help`）：
 
 | 选项 | 说明 |
 |------|------|
+| `--install` | 安装到 `C:\Program Files\TVToDesk`（自动请求 UAC）；从下载目录无参数双击等价于此选项 |
+| `-PerUser` / `--per-user` | 安装到 `C:\TVToDesk`（当前用户，无需管理员权限） |
+| `--uninstall` | 卸载（`--yes` 跳过确认，`--remove-data` 同时删除配置与日志） |
+| `--install-dir <目录>` | 指定安装目录（用于自定义/测试） |
+| `--no-desktop-shortcut` / `--no-autostart` / `--no-firewall` / `--no-launch` | 安装时跳过对应步骤 |
+| `--silent` | 安装/卸载时不显示结果或确认对话框 |
 | `--show` | 启动时同时显示状态窗口（开始菜单/桌面快捷方式使用此参数；首次运行默认显示） |
 | `--tray` / `--minimized` | 仅驻留托盘，不弹出窗口（默认行为；开机自启使用 `--tray`） |
 | `--console` | 附加到父终端输出日志（调试/集成测试用；不改变托盘常驻行为） |
@@ -128,8 +128,8 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -PerUser   # C:\TVT
 
 **防火墙**
 
-- `install.bat`（管理员安装）会自动添加入站规则：UDP 47820、TCP 47821/47822/47823，`-Profile Any -RemoteAddress LocalSubnet`（仅本地子网可访问，公网不可访问）。
-- 若使用 `-PerUser` 安装或直接运行 exe：首次监听时 Windows 防火墙可能弹出“允许访问”提示，请勾选当前网络并允许；如果没有弹出或电视仍搜索不到，以管理员身份运行：
+- 管理员安装（双击 `TVToDesk.exe` / `--install`）会自动添加入站规则：UDP 47820、TCP 47821/47822/47823，`-Profile Any -RemoteAddress LocalSubnet`（仅本地子网可访问，公网不可访问）。
+- `-PerUser` 安装或直接运行 exe 时：如果进程不是管理员，无法写入防火墙规则；首次监听时 Windows 防火墙可能弹出“允许访问”提示，请勾选当前网络并允许；如果没有弹出或电视仍搜索不到，以管理员身份运行：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\Add-FirewallRules.ps1
@@ -227,7 +227,7 @@ powershell -ExecutionPolicy Bypass -File scripts\build-all.ps1 -DotnetExe 'C:\Pr
 # 主机端：自包含单文件 exe
 dotnet publish host\TVToDesk.Host\TVToDesk.Host.csproj -c Release -r win-x64 --self-contained true `
   -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true `
-  -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o dist\host
+  -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o dist
 
 # Android 端：生成 APK
 cd android
@@ -235,7 +235,7 @@ cd android
 copy app\build\outputs\apk\release\app-release.apk ..\dist\TVToDesk-1.0.0.apk
 ```
 
-说明：`build-all.ps1` 会同时把 `TVToDesk.Host.exe` 与 `scripts\install.*`、`uninstall.*`、`安装说明.txt` 打包为 `dist\TVToDesk-Host-1.0.0-win-x64.zip`，解压后运行 `install.bat` 即可安装。`PublishSingleFile` 时包含 `System.Drawing.Common` 所需的本地库，因此 exe 首次启动会把几个原生 DLL 解压到 `%TEMP%\.net\TVToDesk.Host\` 后运行，这是 .NET 单文件自解压的正常行为。发布版 APK 为方便侧载使用 Android 调试签名（`signingConfigs.debug`），替换 `android\app\build.gradle` 中的签名配置即可用自己的证书打包。
+说明：主机端只输出单个 `dist\TVToDesk.exe`（内置安装/卸载：双击或 `--install` 安装到 `C:\Program Files\TVToDesk`，`-PerUser` 安装到 `C:\TVToDesk`，`--uninstall` 卸载），不再生成 zip 安装包与独立脚本。`PublishSingleFile` 时包含 `System.Drawing.Common` 所需的本地库，因此 exe 首次启动会把几个原生 DLL 解压到 `%TEMP%\.net\TVToDesk.Host\` 后运行，这是 .NET 单文件自解压的正常行为。发布版 APK 为方便侧载使用 Android 调试签名（`signingConfigs.debug`），替换 `android\app\build.gradle` 中的签名配置即可用自己的证书打包。
 
 托盘图标由程序运行时绘制（`host\TVToDesk.Host\AppIcon.cs`，蓝色显示器 + 状态点：等待连接为琥珀色、正在被控制为绿色），exe 文件图标来自 `host\TVToDesk.Host\app.ico`。
 
@@ -243,9 +243,9 @@ copy app\build\outputs\apk\release\app-release.apk ..\dist\TVToDesk-1.0.0.apk
 
 `.github/workflows/release.yml` 在推送到 `main`、推送 `v*` 标签或手动触发（`workflow_dispatch`）时自动执行：
 
-1. `build-host`（Windows runner）：用 .NET 8 发布 win-x64 自包含单文件 exe，并调用 `scripts\build-all.ps1 -SkipAndroid` 生成安装包 zip；
+1. `build-host`（Windows runner）：用 .NET 8 发布单个 win-x64 自包含 `TVToDesk.exe`（调用 `scripts\build-all.ps1 -SkipAndroid`）；
 2. `build-android`（Ubuntu runner，JDK 17 + Android SDK platform/build-tools 34）：`gradlew assembleRelease` 生成发布版 APK；
-3. `release`：把 `TVToDesk-1.0.0.apk`、`TVToDesk-Host-1.0.0-win-x64.zip`、`TVToDesk.Host.exe` 附加到 GitHub Release（`main` 推送对应 `v1.0.0`，标签推送对应同名标签，重复运行会覆盖更新已有附件）。
+3. `release`：把 `TVToDesk-1.0.0.apk` 与 `TVToDesk.exe` 附加到 GitHub Release（`main` 推送对应 `v1.0.0`，标签推送对应同名标签，重复运行会覆盖更新已有附件）。
 
 重新生成图标/TV banner：`powershell -ExecutionPolicy Bypass -File scripts\generate-assets.ps1`。
 
@@ -257,7 +257,7 @@ copy app\build\outputs\apk\release\app-release.apk ..\dist\TVToDesk-1.0.0.apk
 
 ```powershell
 # 启动主机（默认托盘常驻；--console 把日志输出到当前终端；测试完从托盘菜单退出）
-.\dist\host\TVToDesk.Host.exe --pin 2468 --config C:\temp\host-test.json --tray --console
+.\dist\TVToDesk.exe --pin 2468 --config C:\temp\host-test.json --tray --console
 
 # 另开终端运行测试（第一个 "-" 表示自动使用 UDP 发现的主机地址；测试会移动鼠标并播放测试音）
 node tests\integration-test.mjs - 2468 frame.jpg
@@ -272,7 +272,7 @@ node tests\integration-test.mjs - - frame.jpg
 |------|------|
 | 主机端编译、单文件发布、真实运行 | ✅ 已验证（`--help`、带 PIN 与 `--no-pin` 两种启动方式；WinExe 无控制台窗口，托盘图标在任务栏通知区可见） |
 | 主机端托盘化 | ✅ 已验证：首次运行/`--show` 弹出状态窗口（96DPI 540×636，200% 缩放下清晰无错位；连接后状态卡变绿并显示“正在被 MiTV-ASTP0 控制”）；快捷方式/二次启动唤起已有实例（第二个进程立即以 0 退出，单进程单实例）；关闭窗口仅隐藏到托盘且进程与端口保持，再次运行快捷方式恢复显示；托盘图标在任务栏通知区可见；运行日志写入 `%AppData%\TVToDesk\host.log`。右键菜单（复制/重置配对码、自启勾选、打开配置/日志、退出）已实现并随构建编译，菜单逐项点击与系统剪贴板弹窗未做自动化测试 |
-| 安装/卸载脚本 | ✅ 已验证：① **管理员安装（`C:\Program Files\TVToDesk`，2026-12-25 UAC 确认后实测）**：写入 `TVToDesk.Host.exe`、`uninstall.ps1`、`安装说明.txt`（哈希/脚本与 `dist`、`scripts` 一致），创建公共开始菜单与桌面快捷方式、HKCU 开机自启（`"C:\Program Files\TVToDesk\TVToDesk.Host.exe" --tray`）、HKLM 卸载项（`InstallLocation=C:\Program Files\TVToDesk`）及 4 条防火墙组规则；旧 `C:\TVToDesk` 当前用户安装（目录、用户开始菜单快捷方式、HKCU 卸载项、旧放行规则）已清理，配置与日志保留；随后以普通权限启动托盘程序验证可运行；② `-PerUser` 安装到 `C:\TVToDesk` 及在临时目录完成 `uninstall.ps1 -Yes` 卸载往返已验证（清理目录/快捷方式/自启/卸载项，配置与日志默认保留）；PowerShell 脚本 BOM 与语法检查 0 错误；旧安装曾于次日 10:57 由开机自启拉起（日志记录） |
+| 安装/卸载（内置在 TVToDesk.exe） | 代码已实现：双击 `TVToDesk.exe` 或 `--install`（UAC）安装到 `C:\Program Files\TVToDesk`，`-PerUser` 安装到 `C:\TVToDesk`；创建开始菜单/桌面快捷方式、HKCU 开机自启、卸载项、仅限本地子网的防火墙规则并启动托盘常驻程序；`--uninstall` 卸载（保留配置与日志，支持 `--remove-data`）。本机编译验证通过，完整管理员安装/卸载需在有 UAC 的桌面环境实测 |
 | 发现 / 握手 / BUSY / 心跳 / 实时改画质 / 鼠标注入 / 截屏 JPEG / 回环音频 / 会话清理 / 配对码锁定 | ✅ 集成测试通过（带 PIN **20 项全过**；本机 1280×720 档 ~17 fps）：在原有 18 项基础上新增“60 次约 70 Hz 连续绝对移动突发后落在最终位置”和“突发后控制通道仍响应 ping”2 项；**最终安装版 `C:\Program Files\TVToDesk\TVToDesk.Host.exe`（SHA256 前缀 `F08EF9EC2FD5B826`，与 `dist` 一致）复测同样 20 项全过**（握手带 `localCursor:true` → 主机日志“本地指针”，视频 17.0 fps，鼠标绝对/相对/突发、回环音频峰值 16003、会话结束流关闭、PIN 锁定）；无 PIN 分支本次未复测。真实电视 MiTV-ASTP0 连接安装版正常（1920×1080@20 q72，约 15 fps，日志含“本地指针”且无异常断开） |
 | 鼠标流畅度优化（本地指针） | ✅ 真机验证（MiTV-ASTP0 + 安装版主机 + 最终 APK）：主机日志确认会话为“本地指针”（视频帧不再烘焙鼠标）；直接模式下用系统级注入的 `SOURCE_MOUSE` 悬停/点击事件验证：TV 本地箭头绘制在新位置（如 tip 700,400 / 1600,900），主机光标按归一化坐标 1:1 落在对应位置（逻辑坐标 503,333 / 1253,750）；连续 40 次悬停与 20 次悬停后点击均落在最终位置（点击日志坐标与期望一致，无“旧位置点击”）；箭头仅重绘旧/新矩形，移动后旧位置无残影（修复了小视图 `setTranslationX/Y` 在该电视上只重绘不显示新位置的问题）。捕获模式下用系统级注入的 `SOURCE_MOUSE_RELATIVE` 事件验证：相对位移（172,0）→ TV 箭头与主机光标同时移动对应归一化距离；`MOVE(50,20,右键按下)+BUTTON_PRESS(重复同坐标)` 只累加一次（若旧实现会双倍累加到 1772,740 / 1380,610，实测为 1722,720 / 1355,600）；`DOWN+UP` 左键按下/抬起的点击坐标精确落在新位置（1430,629）；右键按下状态已确认由 TV 正确发送并到达主机（主机日志 `button right down=True`，本机另有全局鼠标钩子拦截注入的右键，未做端到端右键断言） |
 | 遥控器按两次返回键退出远程 | ✅ 真机验证（最终 APK）：控制栏可见时短按返回 → 隐藏控制栏并显示底部提示“再按一次返回键退出远程控制”2 秒；控制中短按返回 → 发送 Esc 并显示同样提示，会话保持、2 秒后提示自动消失；2 秒内再次短按（adb `input keyevent 4 4` 快速双击；也覆盖了从控制栏可见状态、控制中状态以及捕获模式发起的双击）→ 立即回到 `MainActivity`、主机日志记录“会话结束”；长按返回的 450ms 路径逻辑保留（adb `keyevent --longpress` 不能模拟真实按住 450ms，仍属未物理验证项） |
@@ -305,8 +305,8 @@ node tests\integration-test.mjs - - frame.jpg
 - 明文协议，仅限可信局域网；默认端口为固定值。
 - 单会话：同一时间仅一台电视可控制。
 - 电视进入屏保/回到主界面/切换应用时，TV 端按设计调用 `onStop()` 主动断开；电脑休眠、睡眠或 Wi‑Fi 断线也会断开，恢复后重新连接即可。
-- 安装到 `C:\Program Files\TVToDesk` 需要管理员 UAC 授权；无法授权时使用 `install.bat -PerUser` 安装到 `C:\TVToDesk`（功能相同，仅当前用户可用），防火墙规则需管理员运行脚本或首次防火墙弹窗允许，且 Windows 自动生成的放行规则只覆盖当前网络配置文件。
-- `uninstall.ps1` 默认保留 `%AppData%\TVToDesk` 下的配置与日志（加 `-RemoveData` 才删除）。
+- 安装到 `C:\Program Files\TVToDesk` 需要管理员 UAC 授权；无法授权时使用 `TVToDesk.exe -PerUser` 安装到 `C:\TVToDesk`（功能相同，仅当前用户可用），非管理员会话无法写入防火墙规则，需以管理员身份运行（或运行 `scripts\Add-FirewallRules.ps1`），且在首次监听时允许 Windows 防火墙弹窗；Windows 自动生成的放行规则只覆盖当前网络配置文件。
+- `TVToDesk.exe --uninstall` 默认保留 `%AppData%\TVToDesk` 下的配置与日志（加 `--remove-data` 才删除）。
 - Windows 锁屏界面、UAC 弹出窗口、切换用户界面下无法截屏或注入输入（`SendInput` 会被系统拒绝，主机端日志会提示）。
 - 电脑静音或没有程序播放声音时，回环采集不产生音频数据。
 - 主机端截屏 + JPEG 编码为单线程 GDI，实际帧率取决于电脑 CPU（集成测试机器上 1280×720 档约 8–15 fps；帧率是目标上限而非保证值）。4K/高 DPI 屏幕请根据性能选择画质档位。
